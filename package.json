@@ -1,0 +1,27 @@
+{
+  "name": "daily-news-crawler",
+  "version": "1.0.0",
+  "description": "知乎热榜抓取、AI总结并推送到Bark",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js"
+  },
+  "keywords": [
+    "zhihu",
+    "crawler",
+    "ai",
+    "bark"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.6.0",
+    "openai": "^4.20.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
+
