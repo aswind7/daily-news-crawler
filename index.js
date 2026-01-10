@@ -1,123 +1,80 @@
-import { fetchZhihuHot, formatHotList } from './src/zhihu.js';
-import { fetchDoubanHot, formatDoubanList } from './src/douban.js';
-import { fetchV2exHot, formatV2exList } from './src/v2ex.js';
+import { fetchAllNewsSources } from './src/news-sources.js';
 import { summarizeWithAI } from './src/ai.js';
 import { pushToBark } from './src/bark.js';
 
 /**
- * 抓取所有数据源的热榜
- * @returns {Promise<Object>} 包含各数据源热榜的对象
- */
-async function fetchAllSources() {
-  const results = {
-    zhihu: [],
-    douban: [],
-    v2ex: [],
-  };
-
-  // 并行抓取所有数据源
-  const promises = [
-    fetchZhihuHot().then(data => {
-      results.zhihu = data;
-      console.log(`✓ 知乎: ${data.length} 条`);
-    }).catch(err => {
-      console.error('✗ 知乎抓取失败:', err.message);
-    }),
-    fetchDoubanHot().then(data => {
-      results.douban = data;
-      console.log(`✓ 豆瓣: ${data.length} 条`);
-    }).catch(err => {
-      console.error('✗ 豆瓣抓取失败:', err.message);
-    }),
-    fetchV2exHot().then(data => {
-      results.v2ex = data;
-      console.log(`✓ V2EX: ${data.length} 条`);
-    }).catch(err => {
-      console.error('✗ V2EX抓取失败:', err.message);
-    }),
-  ];
-
-  await Promise.allSettled(promises);
-  return results;
-}
-
-/**
- * 格式化所有数据源的内容
- * @param {Object} sources 数据源对象
- * @param {number} topN 每个数据源取前N条
+ * 格式化新闻列表为文本（用于AI总结）
+ * @param {Array} newsList 新闻列表
  * @returns {string} 格式化后的文本
  */
-function formatAllSources(sources, topN = 10) {
-  const parts = [];
-
-  if (sources.zhihu.length > 0) {
-    parts.push('📊 知乎热榜:');
-    parts.push(formatHotList(sources.zhihu, topN));
-  }
-
-  if (sources.douban.length > 0) {
-    parts.push('\n🎬 豆瓣电影热榜:');
-    parts.push(formatDoubanList(sources.douban, topN));
-  }
-
-  if (sources.v2ex.length > 0) {
-    parts.push('\n💻 V2EX热门:');
-    parts.push(formatV2exList(sources.v2ex, topN));
-  }
-
-  return parts.join('\n\n');
+function formatNewsForAI(newsList) {
+  return newsList.map((item, index) => {
+    return `${index + 1}. ${item.title} [${item.source}]`;
+  }).join('\n');
 }
 
 /**
- * 主函数：抓取多数据源热榜 -> AI总结 -> 推送到Bark
+ * 主函数：抓取多数据源新闻 -> AI总结（筛选时政经济国际） -> 推送到Bark
  */
 async function main() {
   try {
-    console.log('开始抓取热榜数据...');
+    console.log('开始抓取新闻数据...');
     
-    // 1. 抓取所有数据源
-    const sources = await fetchAllSources();
+    // 1. 抓取所有新闻源
+    const allNews = await fetchAllNewsSources();
     
-    const totalCount = sources.zhihu.length + sources.douban.length + sources.v2ex.length;
-    console.log(`总共抓取 ${totalCount} 条数据`);
+    console.log(`总共抓取 ${allNews.length} 条新闻`);
 
-    if (totalCount === 0) {
-      throw new Error('未获取到任何热榜数据');
+    if (allNews.length === 0) {
+      throw new Error('未获取到任何新闻数据');
     }
 
-    // 2. 格式化热榜数据（每个数据源取5条，减少内容长度）
-    const formattedContent = formatAllSources(sources, 5);
-    console.log(`热榜数据格式化完成，内容长度: ${formattedContent.length} 字符`);
+    // 2. 格式化新闻数据（用于AI总结）
+    const formattedContent = formatNewsForAI(allNews);
+    console.log(`新闻数据格式化完成，内容长度: ${formattedContent.length} 字符`);
 
-    // 3. AI总结
-    const openaiKey = process.env.OPENAI_API_KEY;
+    // 3. AI总结（筛选时政、经济、国际形势相关内容，输出最重要的20条）
+    const openrouterKey = process.env.OPENROUTER_API_KEY || 'REMOVED_OPENROUTER_KEY';
     let summary;
     
-    if (!openaiKey) {
-      console.warn('未设置 OPENAI_API_KEY，跳过AI总结，直接推送原始内容');
-      summary = formattedContent;
+    if (!openrouterKey) {
+      console.warn('未设置 OPENROUTER_API_KEY，跳过AI总结');
+      throw new Error('需要 OPENROUTER_API_KEY 进行AI总结');
     } else {
-      console.log('开始AI总结...');
-      summary = await summarizeWithAI(formattedContent, openaiKey);
-      console.log('AI总结完成');
+      console.log('开始AI总结（使用OpenRouter，筛选时政经济国际新闻）...');
+      summary = await summarizeWithAI(formattedContent, openrouterKey);
+      console.log(`AI总结完成，总结长度: ${summary.length} 字符`);
     }
 
-    // 4. 推送到Bark
+    // 4. 推送到我的Bark
     const barkUrl = 'https://api.day.app/YOUR_BARK_KEY';
+    // 大雪
+    // const barkUrl = 'https://api.day.app/YOUR_BARK_KEY';
 
     console.log('开始推送到Bark...');
-    const date = new Date().toLocaleDateString('zh-CN');
-    const sourceNames = [];
-    if (sources.zhihu.length > 0) sourceNames.push('知乎');
-    if (sources.douban.length > 0) sourceNames.push('豆瓣');
-    if (sources.v2ex.length > 0) sourceNames.push('V2EX');
-    const title = `每日热榜 ${date} (${sourceNames.join('、')})`;
+    const now = new Date();
+    const date = now.toLocaleDateString('zh-CN');
+    const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+    const weekday = weekdays[now.getDay()];
+    const time = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const title = `每日要闻 ${date} 星期${weekday} ${time}`;
     
-    await pushToBark(title, summary, barkUrl);
-    console.log('任务完成！');
+    // 推送失败不影响后续执行，只记录日志
+    const pushSuccess = await pushToBark(title, summary, barkUrl);
+    if (pushSuccess) {
+      console.log('任务完成！');
+    } else {
+      console.warn('任务完成，但Bark推送失败（已重试多次）');
+      // 不抛出错误，让程序继续运行
+    }
   } catch (error) {
     console.error('执行失败:', error.message);
-    throw error;
+    // 对于非关键错误，不抛出异常，让cronjob继续运行
+    if (error.message.includes('OPENROUTER_API_KEY') || error.message.includes('未获取到任何新闻数据')) {
+      throw error; // 关键错误才抛出
+    } else {
+      console.error('非关键错误，继续运行:', error.message);
+    }
   }
 }
 

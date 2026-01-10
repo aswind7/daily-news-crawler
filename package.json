@@ -5,8 +5,9 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "start": "node index.js",
-    "dev": "node index.js"
+    "start": "node server.js",
+    "dev": "node server.js",
+    "once": "node index.js"
   },
   "keywords": [
     "zhihu",
@@ -17,8 +18,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "axios": "^1.6.0",
-    "openai": "^4.20.0"
+    "axios": "^1.6.0"
   },
   "engines": {
     "node": ">=18"
