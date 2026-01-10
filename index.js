@@ -54,10 +54,16 @@ async function main() {
 
     console.log('开始推送到Bark...');
     const now = new Date();
-    const date = now.toLocaleDateString('zh-CN');
+    const timeZone = 'Asia/Shanghai';
+    const date = now.toLocaleDateString('zh-CN', { timeZone });
     const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
-    const weekday = weekdays[now.getDay()];
-    const time = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const weekday = weekdays[new Date(now.toLocaleString('en-US', { timeZone })).getDay()];
+    const time = now.toLocaleTimeString('zh-CN', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
     const title = `每日要闻 ${date} 星期${weekday} ${time}`;
     
     // 推送失败不影响后续执行，只记录日志
