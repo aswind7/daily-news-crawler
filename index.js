@@ -34,7 +34,7 @@ async function main() {
     console.log(`新闻数据格式化完成，内容长度: ${formattedContent.length} 字符`);
 
     // 3. AI总结（筛选时政、经济、国际形势相关内容，输出最重要的20条）
-    const openrouterKey = process.env.OPENROUTER_API_KEY || 'REMOVED_OPENROUTER_KEY';
+    const openrouterKey = 'REMOVED_OPENROUTER_KEY';
     let summary;
     
     if (!openrouterKey) {
@@ -47,9 +47,10 @@ async function main() {
     }
 
     // 4. 推送到我的Bark
-    const barkUrl = 'https://api.day.app/YOUR_BARK_KEY';
-    // 大雪
-    // const barkUrl = 'https://api.day.app/YOUR_BARK_KEY';
+    const barkUrls = [
+      'https://api.day.app/YOUR_BARK_KEY',
+      'https://api.day.app/YOUR_BARK_KEY',
+    ];
 
     console.log('开始推送到Bark...');
     const now = new Date();
@@ -60,8 +61,14 @@ async function main() {
     const title = `每日要闻 ${date} 星期${weekday} ${time}`;
     
     // 推送失败不影响后续执行，只记录日志
-    const pushSuccess = await pushToBark(title, summary, barkUrl);
-    if (pushSuccess) {
+    const pushResults = await Promise.all(
+      barkUrls.map(async (url) => {
+        const success = await pushToBark(title, summary, url);
+        return { url, success };
+      })
+    );
+    const allSuccess = pushResults.every((result) => result.success);
+    if (allSuccess) {
       console.log('任务完成！');
     } else {
       console.warn('任务完成，但Bark推送失败（已重试多次）');
@@ -84,4 +91,3 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 }
 
 export default main;
-
