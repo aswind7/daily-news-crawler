@@ -2,7 +2,7 @@ name: Daily News Cron
 
 on:
   schedule:
-    - cron: "0 0,4,12 * * *"
+    - cron: "8 0,4,12 * * *"
   push:
     branches:
       - main
