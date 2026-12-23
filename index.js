@@ -34,7 +34,7 @@ async function main() {
     console.log(`新闻数据格式化完成，内容长度: ${formattedContent.length} 字符`);
 
     // 3. AI总结（筛选时政、经济、国际形势相关内容，输出最重要的20条）
-    const openrouterKey = 'REMOVED_OPENROUTER_KEY';
+    const openrouterKey = process.env.OPENROUTER_API_KEY?.trim();
     let summary;
     
     if (!openrouterKey) {
@@ -47,10 +47,9 @@ async function main() {
     }
 
     // 4. 推送到我的Bark
-    const barkUrls = [
-      'https://api.day.app/YOUR_BARK_KEY',
-      'https://api.day.app/YOUR_BARK_KEY',
-    ];
+    const barkUrls = (process.env.BARK_URLS || process.env.BARK_URL || process.env.BARK_KEY || '')
+      .split(',').map(value => value.trim()).filter(Boolean);
+    if (!barkUrls.length) throw new Error('需要设置 BARK_URLS、BARK_URL 或 BARK_KEY');
 
     console.log('开始推送到Bark...');
     const now = new Date();
@@ -83,7 +82,7 @@ async function main() {
   } catch (error) {
     console.error('执行失败:', error.message);
     // 对于非关键错误，不抛出异常，让cronjob继续运行
-    if (error.message.includes('OPENROUTER_API_KEY') || error.message.includes('未获取到任何新闻数据')) {
+    if (error.message.includes('OPENROUTER_API_KEY') || error.message.includes('BARK_URL') || error.message.includes('未获取到任何新闻数据')) {
       throw error; // 关键错误才抛出
     } else {
       console.error('非关键错误，继续运行:', error.message);
@@ -93,7 +92,7 @@ async function main() {
 
 // 如果直接运行此文件，执行主函数
 if (import.meta.url === `file://${process.argv[1]}`) {
-  main().catch(console.error);
+  main().catch((error) => { console.error(error.message); process.exitCode = 1; });
 }
 
 export default main;

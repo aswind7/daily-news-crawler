@@ -1,118 +1,74 @@
-# 每日热榜抓取与AI总结推送
+# Daily News Crawler
 
-自动抓取多个平台热榜，使用AI总结，并推送到Bark。
+自动抓取多家新闻源，通过 OpenRouter 生成要闻摘要，再推送到 Bark。适合搭建个人新闻简报，也可以作为新闻聚合和 AI 应用的实践项目。
 
-## 功能
+> 新闻及 AI 生成的分析仅供参考，不构成投资建议。第三方数据源可能变化或限制请求，请遵守其使用条款。
 
-- 📊 抓取知乎热榜（前10条）
-- 🎬 抓取豆瓣电影热榜（前10条）
-- 💻 抓取V2EX热门话题（前10条）
-- 🤖 使用OpenAI API进行智能总结
-- 📱 推送到Bark设备
+## 工作流程
 
-## 部署到Vercel
+新闻源 → 并行抓取 → AI 筛选和总结 → Bark 推送
 
-### 1. 安装依赖
+当前主流程使用澎湃新闻、参考消息、华尔街见闻、金十数据、市场新闻和凤凰网。单个来源失败不会阻塞其他来源；如果没有抓到新闻，任务会失败。
+
+## 快速开始
+
+**环境要求：** Node.js 18 或更高版本，以及 OpenRouter API Key 和 Bark 设备 Key。
 
 ```bash
+git clone https://github.com/aswind7/daily-news-crawler.git
+cd daily-news-crawler
 npm install
-```
-
-### 2. 配置环境变量
-
-在Vercel项目设置中添加以下环境变量：
-
-- `OPENROUTER_API_KEY`: OpenRouter API密钥（可选，如果不设置则使用默认key，或直接推送原始内容）
-- `BARK_URL` 或 `BARK_KEY`: Bark推送URL或设备key
-
-**Bark配置说明：**
-- 方式1：直接提供设备key（推荐）
-  ```
-  BARK_KEY=YOUR_BARK_KEY
-  ```
-- 方式2：提供完整URL
-  ```
-  BARK_URL=https://api.day.app/YOUR_BARK_KEY
-  ```
-- 获取Bark设备key：在Bark App中打开，复制设备key
-
-### 3. 部署
-
-```bash
-vercel deploy
-```
-
-### 4. 配置Cron任务
-
-项目已配置 `vercel.json`，默认每天上午9点执行。如需修改时间，编辑 `vercel.json` 中的 `crons` 配置。
-
-Cron表达式格式：`分钟 小时 日 月 星期`
-
-示例：
-- `0 9 * * *` - 每天上午9点
-- `0 */6 * * *` - 每6小时
-- `0 9,21 * * *` - 每天上午9点和晚上9点
-
-## 运行方式
-
-### 方式1：Cronjob 服务器（推荐）
-
-启动一个持续运行的服务器，每分钟自动执行一次任务：
-
-```bash
-# 设置环境变量
-export OPENROUTER_API_KEY=your-key
-
-# 启动 cronjob 服务器（每分钟执行一次）
-npm start
-# 或
-npm run dev
-```
-
-服务器会：
-- 每分钟自动执行一次任务
-- 每次执行的成功和失败不影响后续执行
-- 记录执行统计信息（总次数、成功次数、失败次数）
-- 支持优雅退出（Ctrl+C）
-
-### 方式2：单次执行
-
-只执行一次任务：
-
-```bash
+export OPENROUTER_API_KEY="你的 OpenRouter API Key"
+export BARK_URLS="你的 Bark 设备 Key"
 npm run once
 ```
 
-### 方式3：Vercel Cron（云端部署）
+`BARK_URLS` 支持多个设备，以英文逗号分隔，也支持 Bark 官方服务的完整推送地址。仅需一个设备时也可以使用 `BARK_KEY` 或 `BARK_URL`。这些变量由系统环境或部署平台提供；项目不会自动加载 `.env` 文件。
 
-部署到 Vercel 后，会自动配置每分钟执行一次的 Cron 任务。
+| 环境变量 | 用途 |
+| --- | --- |
+| `OPENROUTER_API_KEY` | 必填，OpenRouter API Key |
+| `BARK_URLS` | 推荐，多个 Bark 设备 Key 或官方服务地址，英文逗号分隔 |
+| `BARK_KEY` / `BARK_URL` | 单设备配置；未设置 `BARK_URLS` 时使用 |
+| `CRON_SECRET` | Vercel 定时接口鉴权所需的随机密钥 |
+| `WEIBO_COOKIE` | 可选，`sources/weibo.ts` 使用；该目录不是当前主流程的一部分 |
+
+`.env.example` 仅列出配置项，不包含真实凭证。不要把密钥、Cookie 或包含设备 Key 的地址提交到仓库。
+
+## 运行与部署
+
+### 本地运行
+
+- `npm run once`：执行一次。
+- `npm start`：立即执行一次，之后每分钟执行；上次未结束时跳过本次。
+
+运行前需在当前终端设置上述环境变量。根据数据源的限制和自身需要调整频率，避免请求过于频繁。
+
+### GitHub Actions
+
+在仓库 **Settings → Secrets and variables → Actions** 中设置 `OPENROUTER_API_KEY` 和 `BARK_URLS`。工作流支持手动触发、推送到主分支时触发，以及按 UTC 时间 `00:08`、`04:08`、`12:08` 定时执行（北京时间分别为 `08:08`、`12:08`、`20:08`）。
+
+### Vercel
+
+配置 `OPENROUTER_API_KEY`、`BARK_URLS` 和 `CRON_SECRET` 环境变量。`vercel.json` 当前设置为每分钟触发；实际可用频率和运行时长取决于 Vercel 套餐及配置。Cron 接口要求 `Authorization: Bearer <CRON_SECRET>`。
+
+当前接口先返回响应再异步执行，Serverless 环境可能在响应后停止执行，**不能保证任务完成**。生产使用前建议调整执行方式并验证平台限制；GitHub Actions 是更直接的定时运行方式。
 
 ## 项目结构
 
-```
-.
-├── api/
-│   └── cron.js          # Vercel Serverless Function入口
-├── src/
-│   ├── zhihu.js         # 知乎热榜抓取
-│   ├── douban.js        # 豆瓣电影热榜抓取
-│   ├── v2ex.js          # V2EX热门话题抓取
-│   ├── ai.js            # AI总结功能
-│   └── bark.js          # Bark推送功能
-├── index.js             # 主程序入口
-├── vercel.json          # Vercel配置
-└── package.json         # 项目配置
+```text
+api/cron.js          Vercel 定时接口
+src/news-sources.js  当前主流程的数据源
+src/ai.js            OpenRouter 摘要
+src/bark.js          Bark 推送
+index.js             单次执行入口
+server.js            本地定时入口
+sources/             其他数据源代码，未接入当前主流程
 ```
 
-## 注意事项
+## 使用说明
 
-1. 各平台API可能会限制请求频率，建议不要过于频繁调用
-2. 如果某个数据源抓取失败，程序会继续执行其他数据源
-3. AI总结使用OpenRouter的免费模型 `mistralai/devstral-2512:free`（可选，不设置则直接推送原始内容）
-4. Bark推送需要先在Bark App中获取设备key
-5. Vercel免费版Cron任务有执行时间限制（10秒），如需更长时间请升级
-
-## License
-
-MIT
-
+- 默认使用代码中指定的 OpenRouter 模型，模型可用性及费用以服务商实际情况为准。
+- 仅请求 Bark 官方服务地址或设备 Key；推送内容过长时会截断。
+- 各新闻平台可能调整接口、增加访问限制或更改数据使用规则。
+- `sources/` 中的代码依赖其他运行时环境，不能直接视为已经接入或可独立运行。公开发布前请核对第三方代码来源和许可证。
